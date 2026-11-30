@@ -6,11 +6,13 @@ import {
   defaultScenarioLevels,
   isScenarioApiType,
   isScenarioAssessment,
+  scenarioContentReady,
   scenarioLevelsFrom,
   isScenarioOnlyType,
   normalizeScenarioQuestion,
   parseRubrics,
   rankingOrder,
+  savedScenarioLevels,
   scenarioDefaultQuestionTypes,
   tidyScenarioQuestion,
   uiQuestionType,
@@ -61,6 +63,15 @@ describe("scenario assessment type", () => {
   });
 });
 
+describe("scenarioContentReady", () => {
+  it("needs a topic, at least one domain and an audience", () => {
+    expect(scenarioContentReady("Delivery", ["Delays"], "Managers")).toBe(true);
+    expect(scenarioContentReady(" ", ["Delays"], "Managers")).toBe(false);
+    expect(scenarioContentReady("Delivery", [], "Managers")).toBe(false);
+    expect(scenarioContentReady("Delivery", ["Delays"], "")).toBe(false);
+  });
+});
+
 describe("scenario levels", () => {
   it("starts at the scenario's default single level", () => {
     expect(defaultScenarioLevels()).toEqual(["beginner"]);
@@ -72,6 +83,20 @@ describe("scenario levels", () => {
       "advanced",
     ]);
     expect(scenarioLevelsFrom([])).toEqual([]);
+  });
+
+  it("reads saved levels however the config holds them", () => {
+    expect(savedScenarioLevels(["advanced", "beginner"])).toEqual(["beginner", "advanced"]);
+    expect(savedScenarioLevels('["beginner","intermediate","advanced"]')).toEqual([
+      "beginner",
+      "intermediate",
+      "advanced",
+    ]);
+    expect(savedScenarioLevels("intermediate")).toEqual(["intermediate"]);
+    expect(savedScenarioLevels("beginner, advanced")).toEqual(["beginner", "advanced"]);
+    for (const empty of [undefined, null, "", "[]", 3, { beginner: 1 }]) {
+      expect(savedScenarioLevels(empty)).toEqual([]);
+    }
   });
 });
 

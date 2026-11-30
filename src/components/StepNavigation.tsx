@@ -19,10 +19,15 @@ interface StepNavigationProps {
   completedSteps: string[];
   courseIds: any;
   topics: any;
+  /**
+   * Overrides the topics-and-course readiness check, for assessment types
+   * whose content needs neither (scenario). Omitted, the check is unchanged.
+   */
+  canProceed?: boolean;
 }
 
-const StepNavigation = ({ currentStep, onStepChange, completedSteps,courseIds, topics}: StepNavigationProps) => {
-  const canProceed = topics.length > 0 && courseIds.length > 0;
+const StepNavigation = ({ currentStep, onStepChange, completedSteps,courseIds, topics, canProceed: canProceedOverride}: StepNavigationProps) => {
+  const canProceed = canProceedOverride ?? (topics.length > 0 && courseIds.length > 0);
   const canNavigateTo = (stepId: string) => {
     const stepIndex = steps.findIndex(s => s.id === stepId);
     const currentIndex = steps.findIndex(s => s.id === currentStep);

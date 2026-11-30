@@ -20,6 +20,7 @@ import {
   isScenarioAssessment,
   normalizeScenarioQuestion,
   scenarioDefaultQuestionTypes,
+  scenarioContentReady,
   scenarioLevelsFrom,
   uiQuestionType,
 } from "@/components/scenario";
@@ -745,6 +746,12 @@ const Index = ({userDetails}) => {
           completedSteps={completedSteps}
           topics={topics}
           courseIds={courseIds}
+          // Scenario has no course and optional topics: it is ready once its own inputs are.
+          canProceed={
+            isScenario
+              ? scenarioContentReady(scenarioTopic, scenarioDomains, targetAudience)
+              : undefined
+          }
         />
 
         {/* Step Content */}

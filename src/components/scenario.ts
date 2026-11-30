@@ -41,6 +41,14 @@ export const SCENARIO_REQUEST_FIELDS = {
   levels: "difficulty_levels",
 } as const;
 
+/**
+ * Whether a scenario's mandatory content is filled in: topic, at least one
+ * domain, and audience. It has no course, and Key Learning Areas are optional,
+ * so the course/topic check the other types use does not apply.
+ */
+export const scenarioContentReady = (topic: string, domains: string[], audience: string) =>
+  topic.trim().length > 0 && domains.length > 0 && audience.trim().length > 0;
+
 /** Starts at the same single level a scenario assessment had before levels became multi-select. */
 export const defaultScenarioLevels = () => [defaultLevelForAssessmentType(SCENARIO_ASSESSMENT_TYPE)];
 
@@ -48,6 +56,26 @@ export const defaultScenarioLevels = () => [defaultLevelForAssessmentType(SCENAR
 export const scenarioLevelsFrom = (levels: string[]) => {
   const wanted = new Set(levels.map((level) => level.trim().toLowerCase()));
   return ASSESSMENT_LEVELS.map((level) => level.id).filter((id) => wanted.has(id));
+};
+
+/**
+ * `difficulty_levels` as a saved config holds it — an array, the JSON array
+ * string the generate request sends, or a single / comma-separated string —
+ * as known level ids in display order.
+ */
+export const savedScenarioLevels = (value: unknown): string[] => {
+  let list: unknown = value;
+  if (typeof value === "string") {
+    try {
+      list = JSON.parse(value);
+    } catch {
+      list = value.split(",");
+    }
+  }
+  if (typeof list === "string") list = [list];
+  return Array.isArray(list)
+    ? scenarioLevelsFrom(list.filter((v): v is string => typeof v === "string"))
+    : [];
 };
 
 // ---------------------------------------------------------------------------
