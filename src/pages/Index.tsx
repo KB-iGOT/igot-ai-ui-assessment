@@ -20,6 +20,7 @@ import {
   isScenarioAssessment,
   normalizeScenarioQuestion,
   scenarioDefaultQuestionTypes,
+  scenarioContentReady,
   scenarioLevelsFrom,
   uiQuestionType,
 } from "@/components/scenario";
@@ -521,9 +522,8 @@ const Index = ({userDetails}) => {
     });
     if (isScenario) {
       formData.append(SCENARIO_REQUEST_FIELDS.topic, scenarioTopic.trim());
-      scenarioDomains.forEach(domain => {
-        formData.append(SCENARIO_REQUEST_FIELDS.domains, domain);
-      });
+      // One JSON array, e.g. ["Project delays","scope creep"] — not one entry per domain.
+      formData.append(SCENARIO_REQUEST_FIELDS.domains, JSON.stringify(scenarioDomains));
       formData.append(SCENARIO_REQUEST_FIELDS.audience, targetAudience.trim());
     }
     formData.append("language", (language).toLowerCase());
@@ -745,6 +745,12 @@ const Index = ({userDetails}) => {
           completedSteps={completedSteps}
           topics={topics}
           courseIds={courseIds}
+          // Scenario has no course and optional topics: it is ready once its own inputs are.
+          canProceed={
+            isScenario
+              ? scenarioContentReady(scenarioTopic, scenarioDomains, targetAudience)
+              : undefined
+          }
         />
 
         {/* Step Content */}

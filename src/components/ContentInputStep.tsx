@@ -24,7 +24,7 @@ import { COMPETENCY_OPTIONS, SUB_THEME_MAP, SUB_THEME_OPTIONS, THEME_OPTIONS } f
 import { ACCESS_TOKEN_2 } from "./ConstantAPI";
 import { sameName } from "./kcm-framework";
 import { toAssessmentLevel } from "./assessment-level";
-import { isScenarioAssessment } from "./scenario";
+import { isScenarioAssessment, scenarioContentReady } from "./scenario";
 import ScenarioContentFields from "./ScenarioContentFields";
 
 interface ContentInputStepProps {
@@ -424,10 +424,7 @@ const totalWeight = useMemo(() => {
 const canProceed =
   // Scenario: its three inputs are mandatory; Key Learning Areas are optional.
   isScenario
-    ? scenarioTopic.trim().length > 0 &&
-      scenarioDomains.length > 0 &&
-      targetAudience.trim().length > 0 &&
-      !!language
+    ? scenarioContentReady(scenarioTopic, scenarioDomains, targetAudience) && !!language
     : assessmentType === "standalone"
     ? topics.length > 0 && materialFiles?.length > 0
     : assessmentType === "Competency"

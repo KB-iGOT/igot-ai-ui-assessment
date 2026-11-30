@@ -18,8 +18,23 @@ import { ACCESS_TOKEN_2 } from "@/components/ConstantAPI";
 import "react-day-picker/dist/style.css";
 import { DayPicker } from "react-day-picker";
 import { useNavigate } from "react-router-dom";
+import {
+  SCENARIO_REQUEST_FIELDS,
+  difficultyLabel,
+  isScenarioAssessment,
+  savedScenarioLevels,
+} from "@/components/scenario";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+/** A scenario job's selected levels (it can span several); empty for every other type. */
+const scenarioLevelsOf = (config: { assessment_type?: string; difficulty_levels?: unknown }): string[] =>
+  isScenarioAssessment(config?.assessment_type)
+    ? savedScenarioLevels(config[SCENARIO_REQUEST_FIELDS.levels])
+    : [];
+
+const LEVEL_PILL =
+  "inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 text-[10px] capitalize border bg-amber-50 text-amber-700 border-amber-200";
 
 const getConfigFromRecord = (record: any) => {
   const candidates = [record?.config, record?.metadata?.config, record?.metadata_config, record?.metadata?.metadata_config];
@@ -127,6 +142,7 @@ const handleView = (jobId : string) => {
       .map((item: any, idx: number) => {
         const config = getConfigFromRecord(item);
         const createdAt = item.created_at ? new Date(item.created_at) : null;
+        const scenarioLevels = scenarioLevelsOf(config);
         return {
           id: item.job_id,
           code: `${item.status}ASM-${item.job_id.split("_")[0].slice(-8).toUpperCase()}-${item.job_id.split("_")[1]?.slice(0, 4)?.toUpperCase() || "XXXX"}`,
@@ -153,9 +169,13 @@ const handleView = (jobId : string) => {
             ? config.language.charAt(0).toUpperCase() + config.language.slice(1)
             : "—",
           qs: config.total_questions || "—",
-          level: config.difficulty
+          level: scenarioLevels.length
+            ? scenarioLevels.map(difficultyLabel).join(", ")
+            : config.difficulty
             ? config.difficulty.charAt(0).toUpperCase() + config.difficulty.slice(1)
             : "—",
+          // Scenario only: each selected level, shown as its own pill and matched by the filter.
+          levels: scenarioLevels.length ? scenarioLevels : undefined,
         };
       });
   }, [assessmentList]);
@@ -178,7 +198,11 @@ const handleView = (jobId : string) => {
   };
 
   const levels = useMemo(() => {
-    const lvl = assessmentList.map((item: any) => item.config?.difficulty);
+    const lvl = assessmentList.flatMap((item: any) => [
+      item.config?.difficulty,
+      // A scenario can span several levels; offer each one.
+      ...scenarioLevelsOf(getConfigFromRecord(item)),
+    ]);
     return ["all", ...Array.from(new Set(lvl.filter(Boolean)))];
   }, [assessmentList]);
 
@@ -198,7 +222,9 @@ const handleView = (jobId : string) => {
 
       const matchesLevel =
         selectedLevel === "all" ||
-        a.level.toLowerCase() === selectedLevel.toLowerCase();
+        (a.levels
+          ? a.levels.includes(selectedLevel.toLowerCase())
+          : a.level.toLowerCase() === selectedLevel.toLowerCase());
 
       const itemDate = a.date ? new Date(a.date.split(" ").reverse().join("-")) : null;
 
@@ -464,7 +490,7 @@ const handleView = (jobId : string) => {
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div className="min-w-0 flex-1">
-                      <span className="text-sm text-foreground truncate block">{a.course}</span>
+                      <span className="text-sm text-foreground truncate block">{a.course || 'N/A'}</span>
                       {a.courseNames && a.courseNames.length > 1 && (
                         <span className="text-xs text-muted-foreground">+{a.courseNames.length - 1} more</span>
                       )}
@@ -516,9 +542,17 @@ const handleView = (jobId : string) => {
 
             {/* Level */}
             <div className="col-span-1 text-center">
-              <div className="inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 text-[10px] capitalize border bg-amber-50 text-amber-700 border-amber-200">
-                {a.level}
-              </div>
+              {a.levels ? (
+                <div className="flex flex-col items-center gap-1">
+                  {a.levels.map((lvl: string) => (
+                    <div key={lvl} className={LEVEL_PILL}>
+                      {lvl}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className={LEVEL_PILL}>{a.level}</div>
+              )}
             </div>
 
             {/* Action */}
