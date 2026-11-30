@@ -496,10 +496,9 @@ const Index = ({userDetails}) => {
     // 🔹 From this component
     formData.append("assessment_type", assessmentType.toLowerCase());
     if (isScenario) {
-      // Appended once per level, like the other list fields.
-      scenarioLevels.forEach(level => {
-        formData.append(SCENARIO_REQUEST_FIELDS.levels, level);
-      });
+      // One JSON array, e.g. ["beginner","intermediate","advanced"], like
+      // question_type_counts — not one entry per level.
+      formData.append(SCENARIO_REQUEST_FIELDS.levels, JSON.stringify(scenarioLevels));
     } else {
       formData.append("difficulty", assessmentLevel);
     }
