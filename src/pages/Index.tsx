@@ -522,9 +522,8 @@ const Index = ({userDetails}) => {
     });
     if (isScenario) {
       formData.append(SCENARIO_REQUEST_FIELDS.topic, scenarioTopic.trim());
-      scenarioDomains.forEach(domain => {
-        formData.append(SCENARIO_REQUEST_FIELDS.domains, domain);
-      });
+      // One JSON array, e.g. ["Project delays","scope creep"] — not one entry per domain.
+      formData.append(SCENARIO_REQUEST_FIELDS.domains, JSON.stringify(scenarioDomains));
       formData.append(SCENARIO_REQUEST_FIELDS.audience, targetAudience.trim());
     }
     formData.append("language", (language).toLowerCase());

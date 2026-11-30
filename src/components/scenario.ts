@@ -29,9 +29,9 @@ export const isScenarioAssessment = (type?: string | null) =>
 
 /**
  * Generate-request fields for the three new inputs, also read back from a
- * saved job's config. `scenario_domains` is appended once per entry, like
- * `topic_names`. `target_audience` is one string — the model takes the whole
- * phrase, commas and all.
+ * saved job's config. `scenario_domains` is sent as one JSON array string.
+ * `target_audience` is one string — the model takes the whole phrase, commas
+ * and all.
  */
 export const SCENARIO_REQUEST_FIELDS = {
   topic: "assessment_topic",
