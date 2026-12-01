@@ -302,10 +302,14 @@ setAllThemes(
     return courseNameMap[id] || availableCourseIds?.find(c => c.value === id)?.label || id;
   };
   const addTopic = () => {
-    if (newTopic.trim() && !topics.includes(newTopic.trim())) {
-      onTopicsChange([...topics, newTopic.trim()]);
-      setNewTopic("");
-    }
+    // Topics are sent as one comma-separated field, so "a, b" is two topics.
+    const added = newTopic
+      .split(",")
+      .map((t) => t.trim())
+      .filter((t) => t && !topics.includes(t));
+    if (!added.length) return;
+    onTopicsChange([...topics, ...new Set(added)]);
+    setNewTopic("");
   };
 
   const removeTopic = (topic: string) => {
@@ -437,7 +441,8 @@ const canProceed =
                 query: isCourseIdQuery ? "" : searchText,
                 limit: PAGE_LIMIT,
                 offset: 0,
-                sort_by: { createdOn: "desc" },
+                // Any search (text or do_ ID) sends an empty sort
+                sort_by: searchText ? {} : { createdOn: "desc" },
               },
             }),
           }
@@ -515,7 +520,7 @@ const canProceed =
               query: isCourseIdQuery ? "" : searchText,
               limit: PAGE_LIMIT,
               offset: reset ? 0 : courseOffset,
-              sort_by: { createdOn: "desc" },
+              sort_by: searchText ? {} : { createdOn: "desc" },
             },
           }),
         }
