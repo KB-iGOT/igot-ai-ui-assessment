@@ -119,6 +119,33 @@ describe("scenarioFieldsFromCompetency", () => {
     expect(result.topic).toBe("Ethics in procurement");
   });
 
+  it("keeps an edited topic when the themes change", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "Ethics in procurement", domains: [] },
+      { themes: ["Ethics"], subThemes: [] },
+      { themes: ["Ethics", "Leadership"], subThemes: [] }
+    );
+    expect(result.topic).toBe("Ethics in procurement");
+  });
+
+  it("keeps a topic typed before any theme was picked", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "Typed first", domains: [] },
+      none,
+      { themes: ["Ethics"], subThemes: [] }
+    );
+    expect(result.topic).toBe("Typed first");
+  });
+
+  it("updates a still auto-filled topic when the themes change", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "Ethics", domains: [] },
+      { themes: ["Ethics"], subThemes: [] },
+      { themes: ["Ethics", "Leadership"], subThemes: [] }
+    );
+    expect(result.topic).toBe("Ethics, Leadership");
+  });
+
   it("clears an auto-filled topic when themes are cleared, but keeps a typed one", () => {
     const cleared = { themes: [], subThemes: [] };
     expect(

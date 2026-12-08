@@ -59,8 +59,8 @@ export interface CompetencyPicks {
  * Fills the scenario inputs from a competency pick: the theme names become the
  * Assessment Topic, and the sub-theme names are added to Scenario Domains /
  * Topics. A field changes only when its own level of the pick changed, and only
- * entries that came from the previous pick are removed, so text typed by hand
- * is kept. Both fields stay editable afterwards.
+ * text that came from the previous pick is replaced or removed, so text typed
+ * by hand is kept. Both fields stay editable afterwards.
  */
 export const scenarioFieldsFromCompetency = (
   current: { topic: string; domains: string[] },
@@ -69,10 +69,9 @@ export const scenarioFieldsFromCompetency = (
 ): { topic: string; domains: string[] } => {
   const prevTopic = prev.themes.join(", ");
   const nextTopic = next.themes.join(", ");
-  const topic =
-    nextTopic === prevTopic
-      ? current.topic
-      : nextTopic || (current.topic.trim() === prevTopic ? "" : current.topic);
+  // Only an empty topic, or one still holding the previous theme names, is ours to replace.
+  const autoFilled = !current.topic.trim() || current.topic.trim() === prevTopic;
+  const topic = nextTopic === prevTopic || !autoFilled ? current.topic : nextTopic;
 
   const dropped = prev.subThemes.filter((name) => !next.subThemes.includes(name));
   const kept = current.domains.filter((d) => !dropped.includes(d));
