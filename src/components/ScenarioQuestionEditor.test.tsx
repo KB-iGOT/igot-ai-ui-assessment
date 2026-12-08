@@ -54,10 +54,10 @@ const criterion = {
   criterion: "Scope",
   description: "",
   weight: 100,
-  level0: "",
-  level1: "",
-  level2: "",
-  level3: "",
+  level0: "No scope.",
+  level1: "Basic scope.",
+  level2: "Sound scope.",
+  level3: "Thorough scope.",
   evidence: [] as string[],
 };
 
@@ -196,6 +196,27 @@ describe("EditQuestionDialog — scenario questions", () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ expectedComponents: ["Meet the executive"] })
     );
+  });
+
+  it("blocks saving a rubric whose weights do not total 100%, and says by how much", () => {
+    const onSave = renderDialog({
+      ...scenario,
+      type: "OPEN_TEXT",
+      options: [],
+      correctAnswer: "",
+      referenceAnswer: "A model answer",
+      rubrics: [{ ...criterion, weight: 60 }],
+    });
+    expect(screen.getByText("Total weight 60%")).toBeInTheDocument();
+    save();
+    blockedWith("Rubric weights must add up to 100%. They currently total 60% (40% short).");
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Criterion 1 weight" }), {
+      target: { value: "100" },
+    });
+    save();
+    expect(onSave).toHaveBeenCalled();
   });
 
   it("requires a rationale on a rubric question", () => {
