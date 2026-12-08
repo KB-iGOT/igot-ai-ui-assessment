@@ -24,7 +24,7 @@ import { COMPETENCY_OPTIONS, SUB_THEME_MAP, SUB_THEME_OPTIONS, THEME_OPTIONS } f
 import { ACCESS_TOKEN_2 } from "./ConstantAPI";
 import { sameName } from "./kcm-framework";
 import { toAssessmentLevel } from "./assessment-level";
-import { isScenarioAssessment, scenarioContentReady } from "./scenario";
+import { isScenarioAssessment, scenarioContentReady, scenarioFieldsFromCompetency } from "./scenario";
 import ScenarioContentFields from "./ScenarioContentFields";
 
 interface ContentInputStepProps {
@@ -214,7 +214,8 @@ const restoreCompetencySelection = (areas: any[], themeCategory: any[]) => {
 
 useEffect(() => {
   const fetchCompetencyFramework = async () => {
-    if (assessmentType !== "Competency") return;
+    // Scenario shows the same Competency Area / Theme / Sub Theme pickers.
+    if (assessmentType !== "Competency" && !isScenario) return;
 
     try {
       const response = await fetch(
@@ -319,12 +320,30 @@ restoreCompetencySelection(competencyAreas, allThemeCategory);
       }
     }
   };
+/**
+ * Scenario only: theme picks fill Assessment Topic and sub-theme picks fill
+ * Scenario Domains / Topics. Called from the pick handlers, never from
+ * restoreCompetencySelection, so coming back to this step doesn't rewrite them.
+ */
+const autofillScenarioFields = (nextThemes: any[], nextSubThemes: any[]) => {
+  if (!isScenario) return;
+  const names = (terms: any[]) => terms.map((t: any) => t.name);
+  const { topic, domains } = scenarioFieldsFromCompetency(
+    { topic: scenarioTopic, domains: scenarioDomains },
+    { themes: names(selectedThemes), subThemes: names(selectedSubThemes) },
+    { themes: names(nextThemes), subThemes: names(nextSubThemes) }
+  );
+  onScenarioTopicChange(topic);
+  onScenarioDomainsChange(domains);
+};
+
 const handleCompetencySelect = (item: any) => {
   onCompetencyChange(item.name);
 
   onThemesChange([]);
   onSubThemesChange([]);
   setAllSubThemes([]);
+  autofillScenarioFields([], []);
 
   const themes = item?.associations || [];
 
@@ -352,10 +371,14 @@ setAllThemes(
     return courseNameMap[id] || availableCourseIds?.find(c => c.value === id)?.label || id;
   };
   const addTopic = () => {
-    if (newTopic.trim() && !topics.includes(newTopic.trim())) {
-      onTopicsChange([...topics, newTopic.trim()]);
-      setNewTopic("");
-    }
+    // Topics are sent as one comma-separated field, so "a, b" is two topics.
+    const added = newTopic
+      .split(",")
+      .map((t) => t.trim())
+      .filter((t) => t && !topics.includes(t));
+    if (!added.length) return;
+    onTopicsChange([...topics, ...new Set(added)]);
+    setNewTopic("");
   };
 
   const removeTopic = (topic: string) => {
@@ -497,7 +520,8 @@ const canProceed =
                 query: isCourseIdQuery ? "" : searchText,
                 limit: PAGE_LIMIT,
                 offset: 0,
-                sort_by: { createdOn: "desc" },
+                // Any search (text or do_ ID) sends an empty sort
+                sort_by: searchText ? {} : { createdOn: "desc" },
               },
             }),
           }
@@ -575,7 +599,7 @@ const canProceed =
               query: isCourseIdQuery ? "" : searchText,
               limit: PAGE_LIMIT,
               offset: reset ? 0 : courseOffset,
-              sort_by: { createdOn: "desc" },
+              sort_by: searchText ? {} : { createdOn: "desc" },
             },
           }),
         }
@@ -697,6 +721,7 @@ const toggleTheme = (theme: any) => {
   onThemesChange(updatedThemes);
 
   onSubThemesChange([]);
+  autofillScenarioFields(updatedThemes, []);
 
 const subThemes = updatedThemes.flatMap((theme: any) => {
   const matchedTheme = allThemeData.find(
@@ -722,6 +747,7 @@ const toggleSubTheme = (subTheme: any) => {
     ? selectedSubThemes.filter((t: any) => t.identifier !== subTheme.identifier)
     : [...selectedSubThemes, subTheme];
   onSubThemesChange(newSubThemes);
+  autofillScenarioFields(selectedThemes, newSubThemes);
 };
 
   const handleWeightChange = (courseId: string, value: string) => {
@@ -1058,12 +1084,17 @@ const toggleSubTheme = (subTheme: any) => {
       )}
 
       {/* Competency Area  */}
-      {assessmentType === 'Competency' && (
+      {(assessmentType === 'Competency' || isScenario) && (
         <div className="card-elevated p-4">
           <div className="flex items-center mb-3">
             <h3 className="text-sm font-medium text-foreground">
               Competency Area
-              <span className="text-destructive">*</span>
+              {/* Optional for scenario: it only pre-fills the scenario fields. */}
+              {isScenario ? (
+                <span className="text-muted-foreground text-xs font-normal"> (optional)</span>
+              ) : (
+                <span className="text-destructive">*</span>
+              )}
             </h3>
 
             <Tooltip
@@ -1120,10 +1151,15 @@ const toggleSubTheme = (subTheme: any) => {
       )}
 
       {/* Theme  */}
-      {assessmentType === "Competency" && (
+      {(assessmentType === "Competency" || isScenario) && (
         <div className="card-elevated p-4">
           <div className="flex items-center mb-3">
-            <h3 className="text-sm font-medium text-foreground">Theme</h3>
+            <h3 className="text-sm font-medium text-foreground">
+              Theme
+              {isScenario && (
+                <span className="text-muted-foreground text-xs font-normal"> (optional)</span>
+              )}
+            </h3>
 
             <Tooltip
               title="Select one or more themes within the competency area"
@@ -1242,11 +1278,14 @@ const toggleSubTheme = (subTheme: any) => {
       )}
 
       {/* Sub Theme  */}
-      {assessmentType === "Competency" && (
+      {(assessmentType === "Competency" || isScenario) && (
         <div className="card-elevated p-4">
           <div className="flex items-center mb-3">
             <h3 className="text-sm font-medium text-foreground">
               Sub Theme
+              {isScenario && (
+                <span className="text-muted-foreground text-xs font-normal"> (optional)</span>
+              )}
             </h3>
 
             <Tooltip

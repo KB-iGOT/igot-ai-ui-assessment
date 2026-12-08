@@ -607,7 +607,7 @@ const ResultsStep = ({
         if (csvVariant === 'basic') {
           url = `/apis/proxies/v8/ai/assessments/v1/download/${specificCourseId ||
           (courseIds?.length ? courseIds : viewJobData?.course_id)
-          }?format=csv_basic`;
+          }?format=csv_basic_new`;
         }
         else {
   url = `/apis/proxies/v8/ai/assessments/v1/download/${specificCourseId ||
@@ -1369,8 +1369,7 @@ const ResultsStep = ({
                 <div>
                   <div className="text-sm font-medium text-foreground">Basic format</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    Minimal columns only — question, options, correct answer and question type.
-                    Best for quick imports into LMS or spreadsheets.
+                    Multiple-choice questions only — question, options and correct answer. Best for quick imports into LMS or spreadsheets.
                   </div>
                 </div>
               </label>
@@ -1395,9 +1394,7 @@ const ResultsStep = ({
                 <div>
                   <div className="text-sm font-medium text-foreground">Advance Assessment format</div>
                   <div className="text-xs text-muted-foreground mt-0.5">
-                    Full metadata — includes Bloom's level, difficulty, competency, course,
-                    learning outcome, rationale and analytics fields. Best for review, moderation
-                    and reporting.
+                   All question types — includes question type, difficulty, options and correct answers. Best for review, moderation and reporting.
                   </div>
                 </div>
               </label>

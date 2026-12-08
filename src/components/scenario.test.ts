@@ -7,6 +7,7 @@ import {
   isScenarioApiType,
   isScenarioAssessment,
   scenarioContentReady,
+  scenarioFieldsFromCompetency,
   scenarioLevelsFrom,
   isScenarioOnlyType,
   normalizeScenarioQuestion,
@@ -69,6 +70,77 @@ describe("scenarioContentReady", () => {
     expect(scenarioContentReady(" ", ["Delays"], "Managers")).toBe(false);
     expect(scenarioContentReady("Delivery", [], "Managers")).toBe(false);
     expect(scenarioContentReady("Delivery", ["Delays"], "")).toBe(false);
+  });
+});
+
+describe("scenarioFieldsFromCompetency", () => {
+  const none = { themes: [], subThemes: [] };
+  const empty = { topic: "", domains: [] };
+
+  it("fills the topic from themes and the domains from sub-themes", () => {
+    const afterTheme = scenarioFieldsFromCompetency(empty, none, {
+      themes: ["Ethics", "Leadership"],
+      subThemes: [],
+    });
+    expect(afterTheme).toEqual({ topic: "Ethics, Leadership", domains: [] });
+
+    const afterSub = scenarioFieldsFromCompetency(
+      afterTheme,
+      { themes: ["Ethics", "Leadership"], subThemes: [] },
+      { themes: ["Ethics", "Leadership"], subThemes: ["Integrity", "Vision"] }
+    );
+    expect(afterSub).toEqual({ topic: "Ethics, Leadership", domains: ["Integrity", "Vision"] });
+  });
+
+  it("keeps hand-typed domains and removes only deselected sub-themes", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "Ethics", domains: ["Project delays", "Integrity", "Vision"] },
+      { themes: ["Ethics"], subThemes: ["Integrity", "Vision"] },
+      { themes: ["Ethics"], subThemes: ["Vision", "Probity"] }
+    );
+    expect(result.domains).toEqual(["Project delays", "Vision", "Probity"]);
+  });
+
+  it("does not add a sub-theme that is already a domain", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "", domains: ["Integrity"] },
+      none,
+      { themes: [], subThemes: ["Integrity"] }
+    );
+    expect(result.domains).toEqual(["Integrity"]);
+  });
+
+  it("leaves an edited topic alone when only sub-themes change", () => {
+    const result = scenarioFieldsFromCompetency(
+      { topic: "Ethics in procurement", domains: [] },
+      { themes: ["Ethics"], subThemes: [] },
+      { themes: ["Ethics"], subThemes: ["Integrity"] }
+    );
+    expect(result.topic).toBe("Ethics in procurement");
+  });
+
+  it("clears an auto-filled topic when themes are cleared, but keeps a typed one", () => {
+    const cleared = { themes: [], subThemes: [] };
+    expect(
+      scenarioFieldsFromCompetency(
+        { topic: "Ethics", domains: ["Integrity"] },
+        { themes: ["Ethics"], subThemes: ["Integrity"] },
+        cleared
+      )
+    ).toEqual(empty);
+    expect(
+      scenarioFieldsFromCompetency(
+        { topic: "My own topic", domains: [] },
+        { themes: ["Ethics"], subThemes: [] },
+        cleared
+      ).topic
+    ).toBe("My own topic");
+  });
+
+  it("keeps a typed topic when an area is picked before any theme", () => {
+    expect(
+      scenarioFieldsFromCompetency({ topic: "Typed first", domains: ["X"] }, none, none)
+    ).toEqual({ topic: "Typed first", domains: ["X"] });
   });
 });
 
@@ -384,12 +456,43 @@ describe("validateScenarioQuestion", () => {
 
   it("requires named, weighted rubric criteria", () => {
     const q = fromFixture("OPEN_TEXT");
-    const first = q.rubrics![0];
-    expect(validateScenarioQuestion({ ...q, rubrics: [] })).toMatch(/at least one/);
-    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, criterion: "" }] })).toMatch(/needs a name/);
-    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, weight: NaN }] })).toMatch(
-      /between 0 and 100/
+    const first = { ...q.rubrics![0], criterion: "Scope", weight: 100 };
+    expect(validateScenarioQuestion({ ...q, rubrics: [] })).toBe("Add at least one rubric criterion.");
+    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, criterion: " " }] })).toBe(
+      "Rubric criterion 1 needs a name."
     );
+    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, weight: NaN }] })).toBe(
+      'Rubric criterion 1 ("Scope") needs a weight.'
+    );
+    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, weight: 120 }] })).toBe(
+      'Rubric criterion 1 ("Scope"): weight must be between 0 and 100.'
+    );
+  });
+
+  it("requires every level anchor on each criterion, and names the empty one", () => {
+    const q = fromFixture("OPEN_TEXT");
+    const first = { ...q.rubrics![0], criterion: "Scope", weight: 50 };
+    const second = { ...first, criterion: "Risk", level2: "  " };
+    expect(validateScenarioQuestion({ ...q, rubrics: [first, second] })).toBe(
+      'Rubric criterion 2 ("Risk"): Level 2 cannot be empty.'
+    );
+    expect(validateScenarioQuestion({ ...q, rubrics: [{ ...first, level0: "", weight: 100 }] })).toBe(
+      'Rubric criterion 1 ("Scope"): Level 0 cannot be empty.'
+    );
+  });
+
+  it("requires the weights to total exactly 100% and says by how much they miss", () => {
+    const q = fromFixture("OPEN_TEXT");
+    const first = q.rubrics![0];
+    const weighted = (...weights: number[]) =>
+      weights.map((weight, i) => ({ ...first, criterion: `C${i + 1}`, weight }));
+    expect(validateScenarioQuestion({ ...q, rubrics: weighted(40, 20) })).toBe(
+      "Rubric weights must add up to 100%. They currently total 60% (40% short)."
+    );
+    expect(validateScenarioQuestion({ ...q, rubrics: weighted(70, 50) })).toBe(
+      "Rubric weights must add up to 100%. They currently total 120% (20% over)."
+    );
+    expect(validateScenarioQuestion({ ...q, rubrics: weighted(33.3, 33.3, 33.4) })).toBeNull();
   });
 
   it("requires a rationale on every type", () => {

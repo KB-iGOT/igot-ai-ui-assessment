@@ -49,6 +49,38 @@ export const SCENARIO_REQUEST_FIELDS = {
 export const scenarioContentReady = (topic: string, domains: string[], audience: string) =>
   topic.trim().length > 0 && domains.length > 0 && audience.trim().length > 0;
 
+/** Theme and sub-theme names picked on the Content step. */
+export interface CompetencyPicks {
+  themes: string[];
+  subThemes: string[];
+}
+
+/**
+ * Fills the scenario inputs from a competency pick: the theme names become the
+ * Assessment Topic, and the sub-theme names are added to Scenario Domains /
+ * Topics. A field changes only when its own level of the pick changed, and only
+ * entries that came from the previous pick are removed, so text typed by hand
+ * is kept. Both fields stay editable afterwards.
+ */
+export const scenarioFieldsFromCompetency = (
+  current: { topic: string; domains: string[] },
+  prev: CompetencyPicks,
+  next: CompetencyPicks
+): { topic: string; domains: string[] } => {
+  const prevTopic = prev.themes.join(", ");
+  const nextTopic = next.themes.join(", ");
+  const topic =
+    nextTopic === prevTopic
+      ? current.topic
+      : nextTopic || (current.topic.trim() === prevTopic ? "" : current.topic);
+
+  const dropped = prev.subThemes.filter((name) => !next.subThemes.includes(name));
+  const kept = current.domains.filter((d) => !dropped.includes(d));
+  const domains = [...kept, ...next.subThemes.filter((name) => !kept.includes(name))];
+
+  return { topic, domains };
+};
+
 /** Starts at the same single level a scenario assessment had before levels became multi-select. */
 export const defaultScenarioLevels = () => [defaultLevelForAssessmentType(SCENARIO_ASSESSMENT_TYPE)];
 
@@ -204,8 +236,39 @@ export const blankRubric = (): RubricCriterion => ({
   evidence: [],
 });
 
+/** Sum of the criterion weights, rounded to 2 decimals so 33.3 + 33.3 + 33.4 reads as 100. */
 export const rubricWeightTotal = (rubrics?: RubricCriterion[]) =>
-  (rubrics ?? []).reduce((sum, r) => sum + (Number.isFinite(r.weight) ? r.weight : 0), 0);
+  Math.round(
+    (rubrics ?? []).reduce((sum, r) => sum + (Number.isFinite(r.weight) ? r.weight : 0), 0) * 100
+  ) / 100;
+
+/**
+ * The first rubric rule a question breaks, or null: every criterion needs a
+ * name, all four level anchors and a weight, and the weights must total 100%.
+ */
+export const validateRubrics = (rubrics: RubricCriterion[]): string | null => {
+  if (!rubrics.length) return "Add at least one rubric criterion.";
+
+  for (const [i, r] of rubrics.entries()) {
+    const label = `Rubric criterion ${i + 1}`;
+    if (!r.criterion.trim()) return `${label} needs a name.`;
+    const named = `${label} ("${r.criterion.trim()}")`;
+    const emptyLevel = RUBRIC_LEVEL_KEYS.findIndex((key) => !r[key].trim());
+    if (emptyLevel >= 0) return `${named}: Level ${emptyLevel} cannot be empty.`;
+    if (!Number.isFinite(r.weight)) return `${named} needs a weight.`;
+    if (r.weight < 0 || r.weight > 100) return `${named}: weight must be between 0 and 100.`;
+  }
+
+  const total = rubricWeightTotal(rubrics);
+  if (total !== 100) {
+    const gap = Math.round(Math.abs(100 - total) * 100) / 100;
+    return `Rubric weights must add up to 100%. They currently total ${total}% (${gap}% ${
+      total < 100 ? "short" : "over"
+    }).`;
+  }
+
+  return null;
+};
 
 // ---------------------------------------------------------------------------
 // Reading API questions
@@ -380,11 +443,8 @@ export const validateScenarioQuestion = (q: Question): string | null => {
     } else if (!q.referenceAnswer?.trim()) {
       return `${modelAnswerLabel(q.type)} cannot be empty.`;
     }
-    const rubrics = q.rubrics ?? [];
-    if (!rubrics.length) return "Add at least one rubric criterion.";
-    if (rubrics.some((r) => !r.criterion.trim())) return "Every rubric criterion needs a name.";
-    if (rubrics.some((r) => !Number.isFinite(r.weight) || r.weight < 0 || r.weight > 100))
-      return "Rubric weights must be between 0 and 100.";
+    const rubricError = validateRubrics(q.rubrics ?? []);
+    if (rubricError) return rubricError;
   }
 
   // Every scenario type is generated with a rationale, and it stays mandatory.

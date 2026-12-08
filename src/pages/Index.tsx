@@ -302,8 +302,15 @@ const Index = ({userDetails}) => {
 
     const rawTopicNames = viewJobData.topic_names ?? config.topic_names;
     if (rawTopicNames) {
-      const parsed = typeof rawTopicNames === "string" ? JSON.parse(rawTopicNames) : rawTopicNames;
-      setTopics(Array.isArray(parsed) ? parsed : []);
+      // Sent as one comma-separated field, so any saved entry may hold several topics.
+      setTopics([
+        ...new Set(
+          toStringList(rawTopicNames)
+            .flatMap((t) => t.split(","))
+            .map((t) => t.trim())
+            .filter(Boolean)
+        ),
+      ]);
     }
 
     if (config.assessment_type) setAssessmentType(toAssessmentTypeId(config.assessment_type));
@@ -516,10 +523,11 @@ const Index = ({userDetails}) => {
       formData.append("blooms_config", JSON.stringify(bloomValues));
     }
 
-    // 🔹 Dummy placeholders
-    topics.forEach(topic => {
-      formData.append("topic_names", topic);
-    });
+    // Key Learning Areas: one plain form field, comma-separated, e.g.
+    // "how to use ai, ai output" — not one entry per topic, and not JSON.
+    if (topics.length) {
+      formData.append("topic_names", topics.join(", "));
+    }
     if (isScenario) {
       formData.append(SCENARIO_REQUEST_FIELDS.topic, scenarioTopic.trim());
       // One JSON array, e.g. ["Project delays","scope creep"] — not one entry per domain.
