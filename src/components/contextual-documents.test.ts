@@ -3,7 +3,7 @@ import { okResponse } from "@/test/kcm-fixture";
 import { fetchCourseContent, fetchCourseDocuments } from "./contextual-documents";
 
 const COURSE_ID = "do_1146656486545080321269";
-const READ_URL = `/apis/proxies/v8/extended/content/v1/read/${COURSE_ID}`;
+const READ_URL = `/apis/proxies/v8/extended/content/v1/read/do_id${COURSE_ID}`;
 
 const courseBody = {
   result: {

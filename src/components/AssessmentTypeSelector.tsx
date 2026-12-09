@@ -63,6 +63,18 @@ const assessmentTypes = [
 export const toAssessmentTypeId = (type: string) =>
   assessmentTypes.find((t) => t.id.toLowerCase() === type.trim().toLowerCase())?.id ?? type;
 
+const TYPES_WITHOUT_COURSE = ["standalone", "competency", SCENARIO_ASSESSMENT_TYPE];
+
+/**
+ * Whether the type is built from selected courses. Standalone, competency and
+ * scenario have no course picker, and their saved jobs keep the job's own key
+ * in `course_id`, so nothing course-related may be read for them. Compares
+ * case-insensitively, as saved types are lowercased; an unknown or missing
+ * type counts as course-based.
+ */
+export const hasCourseSelection = (type?: string | null) =>
+  !TYPES_WITHOUT_COURSE.includes((type ?? "").trim().toLowerCase());
+
 const AssessmentTypeSelector = ({ selected, onSelect, currentStep }: AssessmentTypeSelectorProps) => {
   return (
     <div className="flex gap-3">

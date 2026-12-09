@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import Header from "@/components/Header";
-import AssessmentTypeSelector, { toAssessmentTypeId } from "@/components/AssessmentTypeSelector";
+import AssessmentTypeSelector, { hasCourseSelection, toAssessmentTypeId } from "@/components/AssessmentTypeSelector";
 import StepNavigation from "@/components/StepNavigation";
 import ContentInputStep from "@/components/ContentInputStep";
 import ConfigurationStep, { QuestionTypeConfig } from "@/components/ConfigurationStep";
@@ -272,10 +272,10 @@ const Index = ({userDetails}) => {
     const config = getConfigFromViewData(viewJobData);
 
     // The job's top-level `course_id` is a job key, not always a course: a
-    // course-less job (competency, standalone) stores `custom_upload_<…>`
-    // there. Looking that up as a course 404s, so the contextual documents
-    // panel failed for every past assessment. The real ids live in the
-    // metadata/config lists, so prefer those.
+    // course-less job stores `custom_upload_<…>` (standalone) or its own job
+    // id (competency, scenario) there. Looking that up as a course 404s, so
+    // those types restore no courses at all. For the rest, the real ids live
+    // in the metadata/config lists, so prefer those.
     const toIdList = (value: any): string[] =>
       (typeof value === "string" ? value.split(",") : Array.isArray(value) ? value : [])
         .map((id: any) => String(id ?? "").trim())
@@ -292,7 +292,7 @@ const Index = ({userDetails}) => {
 
     const toNames = (value: any): string[] =>
       typeof value === "string" ? value.split(",").map((n) => n.trim()) : Array.isArray(value) ? value : [];
-    if (restoredIds.length) {
+    if (restoredIds.length && hasCourseSelection(config.assessment_type)) {
       setCourseIds(restoredIds);
       const names = toNames(restoredNames).length
         ? toNames(restoredNames)
@@ -482,12 +482,13 @@ const Index = ({userDetails}) => {
     );
 
     const isCompetency = assessmentType.toLowerCase() === "competency";
-    // Scenario assessments have no course and no competency selection, so
-    // they send neither set of fields.
+    // Scenario assessments have no course. Their competency picks are optional,
+    // but are sent like a competency assessment's whenever made, so the saved
+    // job keeps them and they show pre-selected when it is opened again.
     if (!isCompetency && !isScenario) {
       formData.append("course_ids", courseIds);
       formData.append("course_names", courseNames.join(","));
-    } else if (isCompetency) {
+    } else {
       if (competencyArea) {
         formData.append("competency_area", competencyArea);
       }
