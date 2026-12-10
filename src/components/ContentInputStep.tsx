@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { hasCourseSelection } from "./AssessmentTypeSelector";
 import ContextualDocuments from "./ContextualDocuments";
 import { fetchCourseContent } from "./contextual-documents";
 import { Button } from "./ui/button";
@@ -647,8 +648,11 @@ const canProceed =
   };
 
   // Keyed on the selected ids rather than the array, so a parent re-render
-  // that passes an equal array does not refetch.
-  const learningOutcomeCourseKey = courseIds.filter((id) => id && id !== "NA").join(",");
+  // that passes an equal array does not refetch. Types without a course
+  // picker never read one, whatever `courseIds` holds.
+  const learningOutcomeCourseKey = hasCourseSelection(assessmentType)
+    ? courseIds.filter((id) => id && id !== "NA").join(",")
+    : "";
 
   useEffect(() => {
     const ids = learningOutcomeCourseKey ? learningOutcomeCourseKey.split(",") : [];
