@@ -109,6 +109,7 @@ const ContentInputStep = ({
 }: ContentInputStepProps) => {
   // Scenario takes no course: like standalone, plus three inputs of its own.
   const isScenario = isScenarioAssessment(assessmentType);
+   const themesRequired = assessmentType === "Competency" || !!selectedCompetency;
   const [newTopic, setNewTopic] = useState("");
   const [courseSearchOpen, setCourseSearchOpen] = useState(false);
   const PAGE_LIMIT = 100;
@@ -448,7 +449,9 @@ const totalWeight = useMemo(() => {
 const canProceed =
   // Scenario: its three inputs are mandatory; Key Learning Areas are optional.
   isScenario
-    ? scenarioContentReady(scenarioTopic, scenarioDomains, targetAudience) && !!language
+     ? scenarioContentReady(scenarioTopic, scenarioDomains, targetAudience) &&
+      !!language &&
+      (!themesRequired || (selectedThemes.length > 0 && selectedSubThemes.length > 0))
     : assessmentType === "standalone"
     ? topics.length > 0 && materialFiles?.length > 0
     : assessmentType === "Competency"
@@ -1160,7 +1163,9 @@ const toggleSubTheme = (subTheme: any) => {
           <div className="flex items-center mb-3">
             <h3 className="text-sm font-medium text-foreground">
               Theme
-              {isScenario && (
+              {themesRequired ? (
+                <span className="text-destructive">*</span>
+              ) : (
                 <span className="text-muted-foreground text-xs font-normal"> (optional)</span>
               )}
             </h3>
@@ -1287,7 +1292,9 @@ const toggleSubTheme = (subTheme: any) => {
           <div className="flex items-center mb-3">
             <h3 className="text-sm font-medium text-foreground">
               Sub Theme
-              {isScenario && (
+              {themesRequired ? (
+                <span className="text-destructive">*</span>
+              ) : (
                 <span className="text-muted-foreground text-xs font-normal"> (optional)</span>
               )}
             </h3>
